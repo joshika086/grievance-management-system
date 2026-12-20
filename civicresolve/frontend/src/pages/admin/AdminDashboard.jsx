@@ -23,20 +23,24 @@ import { getErrorMessage } from '../../services/api';
 export default function AdminDashboard() {
   const { t } = useLanguage();
   const [stats, setStats] = useState(null);
+  const [complaints, setComplaints] = useState([]);
+  const [priorityFilter, setPriorityFilter] = useState('ALL');
   const [departments, setDepartments] = useState([]);
   const [selected, setSelected] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const loadData = async () => {
+  const loadData = async (nextPriority = priorityFilter) => {
     setLoading(true);
     setError('');
     try {
-      const [dashboardData, deptData] = await Promise.all([
+      const [dashboardData, filteredList, deptData] = await Promise.all([
         adminService.getDashboardStats(),
+        adminService.getAllGrievances(nextPriority !== 'ALL' ? { priority: nextPriority } : {}),
         departmentService.getAllDepartments(),
       ]);
       setStats(dashboardData);
+      setComplaints(nextPriority === 'ALL' ? filteredList.slice(0, 8) : filteredList);
       setDepartments(deptData);
     } catch (err) {
       setError(getErrorMessage(err, 'Failed to load admin dashboard.'));
@@ -46,12 +50,17 @@ export default function AdminDashboard() {
   };
 
   useEffect(() => {
-    loadData();
+    loadData('ALL');
   }, []);
+
+  const handlePriorityChange = (nextPriority) => {
+    setPriorityFilter(nextPriority);
+    loadData(nextPriority);
+  };
 
   const handleUpdated = (updated) => {
     setSelected(updated);
-    loadData();
+    loadData(priorityFilter);
   };
 
   return (
@@ -119,6 +128,67 @@ export default function AdminDashboard() {
           />
         </div>
 
+        {/* Priority Counts Summary */}
+        <div className="card p-6">
+          <div className="flex items-center justify-between">
+            <h3 className="text-sm font-bold text-slate-900">{t('prioritySummary')}</h3>
+            {priorityFilter !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => handlePriorityChange('ALL')}
+                className="text-xs font-semibold text-primary-600 hover:text-primary-700"
+              >
+                {t('allPriorities')}
+              </button>
+            )}
+          </div>
+          <div className="mt-4 grid grid-cols-3 gap-4">
+            {[
+              {
+                key: 'HIGH',
+                label: t('priorityHigh'),
+                count: stats?.priorityCounts?.HIGH ?? 0,
+                base: 'border-red-200 bg-red-50/70 text-red-700',
+                active: 'ring-2 ring-red-400',
+                dot: 'bg-red-600',
+              },
+              {
+                key: 'MEDIUM',
+                label: t('priorityMedium'),
+                count: stats?.priorityCounts?.MEDIUM ?? 0,
+                base: 'border-orange-200 bg-orange-50/70 text-orange-700',
+                active: 'ring-2 ring-orange-400',
+                dot: 'bg-orange-500',
+              },
+              {
+                key: 'LOW',
+                label: t('priorityLow'),
+                count: stats?.priorityCounts?.LOW ?? 0,
+                base: 'border-emerald-200 bg-emerald-50/70 text-emerald-700',
+                active: 'ring-2 ring-emerald-400',
+                dot: 'bg-emerald-600',
+              },
+            ].map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                onClick={() =>
+                  handlePriorityChange(priorityFilter === item.key ? 'ALL' : item.key)
+                }
+                className={`flex items-center justify-between rounded-2xl border px-5 py-4 text-left transition hover:shadow-sm ${item.base} ${
+                  priorityFilter === item.key ? item.active : ''
+                }`}
+              >
+                <div className="flex items-center gap-2.5">
+                  <span className={`h-2.5 w-2.5 rounded-full ${item.dot}`} />
+                  <span className="text-sm font-semibold">{item.label}</span>
+                </div>
+                <span className="text-2xl font-bold">{loading ? '—' : item.count}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
         {/* Department Breakdown */}
         <div className="card p-6">
           <h3 className="text-sm font-bold text-slate-900">{t('complaintStats')}</h3>
@@ -155,18 +225,31 @@ export default function AdminDashboard() {
         <div className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-slate-100 px-6 py-4">
             <h3 className="text-base font-bold text-slate-900">{t('recentComplaints')}</h3>
-            <Link
-              to="/admin/grievances"
-              className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700"
-            >
-              {t('viewAll')}
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
+            <div className="flex items-center gap-3">
+              <select
+                value={priorityFilter}
+                onChange={(e) => handlePriorityChange(e.target.value)}
+                aria-label={t('filterByPriority')}
+                className="input-field w-40 py-1.5 text-xs"
+              >
+                <option value="ALL">{t('allPriorities')}</option>
+                <option value="HIGH">{t('priorityHigh')}</option>
+                <option value="MEDIUM">{t('priorityMedium')}</option>
+                <option value="LOW">{t('priorityLow')}</option>
+              </select>
+              <Link
+                to="/admin/grievances"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-primary-600 hover:text-primary-700"
+              >
+                {t('viewAll')}
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
+            </div>
           </div>
 
           {loading ? (
             <div className="p-10 text-center text-sm text-slate-400">{t('loading')}</div>
-          ) : !stats?.recentGrievances?.length ? (
+          ) : !complaints.length ? (
             <div className="p-10 text-center text-sm text-slate-500">{t('noData')}</div>
           ) : (
             <div className="overflow-x-auto">
@@ -184,7 +267,7 @@ export default function AdminDashboard() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {stats.recentGrievances.map((item) => (
+                  {complaints.map((item) => (
                     <tr key={item.id} className="transition hover:bg-slate-50/70">
                       <td className="px-6 py-3.5 font-mono text-xs font-semibold text-primary-700">
                         {item.grievanceCode}

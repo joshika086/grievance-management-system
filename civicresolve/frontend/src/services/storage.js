@@ -293,10 +293,22 @@ export function saveDepartments(departments) {
   writeJson(STORAGE_KEYS.DEPARTMENTS, departments);
 }
 
+// Ensure every complaint has a valid priority: HIGH, MEDIUM, or LOW (default: MEDIUM)
+export function normalizePriority(priority) {
+  const value = String(priority || '').trim().toUpperCase();
+  if (value === 'HIGH' || value === 'CRITICAL') return 'HIGH';
+  if (value === 'LOW') return 'LOW';
+  return 'MEDIUM';
+}
+
 // Complaints
 export function getComplaints() {
   initializeStorage();
-  return readJson(STORAGE_KEYS.COMPLAINTS, []);
+  const list = readJson(STORAGE_KEYS.COMPLAINTS, []);
+  return list.map((complaint) => ({
+    ...complaint,
+    priority: normalizePriority(complaint.priority),
+  }));
 }
 
 export function saveComplaints(complaints) {

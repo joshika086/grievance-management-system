@@ -147,25 +147,109 @@ const CLASSIFICATION_RULES = [
 ];
 
 const HIGH_PRIORITY_KEYWORDS = [
-  'urgent',
   'emergency',
+  'urgent',
+  'accident',
+  'fire',
+  'smoke',
+  'spark',
+  'sparking',
+  'short circuit',
+  'live wire',
+  'exposed wire',
+  'electric shock',
+  'shock',
+  'fallen pole',
+  'electrical hazard',
+  'major water leakage',
+  'major leak',
+  'pipe burst',
+  'burst pipe',
+  'burst',
+  'main pipe',
+  'flood',
+  'flooding',
   'danger',
   'dangerous',
-  'accident',
-  'flood',
-  'burst',
-  'live wire',
-  'spark',
-  'fire',
-  'sewage overflow',
-  'major',
-  'main pipe',
+  'hazard',
+  'life threatening',
   'அவசரம்',
+  'விபத்து',
+  'தீ',
   'ஆபத்து',
+  'மின் அதிர்ச்சி',
   'வெள்ளம்',
+  'குழாய் வெடிப்பு',
 ];
 
-const LOW_PRIORITY_KEYWORDS = ['minor', 'small', 'request', 'suggestion', 'repaint', 'cosmetic'];
+const MEDIUM_PRIORITY_KEYWORDS = [
+  'broken streetlight',
+  'streetlight',
+  'street light',
+  'light not working',
+  'lamp',
+  'damaged road',
+  'road damage',
+  'pothole',
+  'potholes',
+  'broken road',
+  'drainage',
+  'drain',
+  'sewage',
+  'sewer',
+  'blocked drain',
+  'clogged',
+  'waterlogging',
+  'waste accumulation',
+  'garbage',
+  'trash',
+  'overflowing bin',
+  'uncollected',
+  'dumping',
+  'தெரு விளக்கு',
+  'பள்ளம்',
+  'சாலை சேதம்',
+  'சாக்கடை',
+  'வடிகால்',
+  'குப்பை',
+];
+
+const LOW_PRIORITY_KEYWORDS = [
+  'suggestion',
+  'general suggestion',
+  'minor maintenance',
+  'minor',
+  'small',
+  'non-urgent',
+  'non urgent',
+  'request',
+  'repaint',
+  'cosmetic',
+  'beautification',
+  'trimming',
+  'noise',
+  'feedback',
+  'பரிந்துரை',
+  'சிறிய',
+  'கோரிக்கை',
+];
+
+// Detects complaint urgency using simple keyword-based rules.
+// Returns 'HIGH', 'MEDIUM', or 'LOW' (defaults to 'MEDIUM' if no rule matches).
+export function detectPriority(text = '') {
+  const lower = String(text || '').toLowerCase();
+
+  if (HIGH_PRIORITY_KEYWORDS.some((kw) => lower.includes(kw))) {
+    return 'HIGH';
+  }
+  if (MEDIUM_PRIORITY_KEYWORDS.some((kw) => lower.includes(kw))) {
+    return 'MEDIUM';
+  }
+  if (LOW_PRIORITY_KEYWORDS.some((kw) => lower.includes(kw))) {
+    return 'LOW';
+  }
+  return 'MEDIUM';
+}
 
 export function classifyComplaintByRules({ title = '', description = '', departments = [], language = 'en' }) {
   const combinedText = `${title} ${description}`.toLowerCase();
@@ -181,12 +265,7 @@ export function classifyComplaintByRules({ title = '', description = '', departm
     }
   }
 
-  let priority = 'MEDIUM';
-  if (HIGH_PRIORITY_KEYWORDS.some((kw) => combinedText.includes(kw))) {
-    priority = 'HIGH';
-  } else if (LOW_PRIORITY_KEYWORDS.some((kw) => combinedText.includes(kw))) {
-    priority = 'LOW';
-  }
+  const priority = detectPriority(combinedText);
 
   if (!bestRule) {
     return {

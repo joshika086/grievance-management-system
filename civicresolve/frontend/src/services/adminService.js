@@ -4,6 +4,7 @@ import {
   getComplaints,
   getDepartments,
   getSession,
+  normalizePriority,
   saveComplaints,
 } from './storage';
 
@@ -33,6 +34,10 @@ export const adminService = {
 
     if (params.departmentId && params.departmentId !== 'ALL') {
       list = list.filter((c) => String(c.departmentId) === String(params.departmentId));
+    }
+
+    if (params.priority && params.priority !== 'ALL') {
+      list = list.filter((c) => normalizePriority(c.priority) === params.priority);
     }
 
     if (params.search?.trim()) {

@@ -1,9 +1,11 @@
+import { detectPriority } from './classifier';
 import {
   addNotification,
   generateComplaintCode,
   getComplaints,
   getDepartments,
   getSession,
+  normalizePriority,
   saveComplaints,
 } from './storage';
 
@@ -16,6 +18,12 @@ export function computeDashboardStats(complaints) {
   const pendingGrievances = complaints.filter((c) => c.status === 'PENDING').length;
   const inProgressGrievances = complaints.filter((c) => c.status === 'IN_PROGRESS').length;
   const resolvedGrievances = complaints.filter((c) => c.status === 'RESOLVED').length;
+
+  const priorityCounts = {
+    HIGH: complaints.filter((c) => normalizePriority(c.priority) === 'HIGH').length,
+    MEDIUM: complaints.filter((c) => normalizePriority(c.priority) === 'MEDIUM').length,
+    LOW: complaints.filter((c) => normalizePriority(c.priority) === 'LOW').length,
+  };
 
   const deptCountsMap = {};
   for (const c of complaints) {
@@ -32,6 +40,7 @@ export function computeDashboardStats(complaints) {
     pendingGrievances,
     inProgressGrievances,
     resolvedGrievances,
+    priorityCounts,
     departmentStats,
     recentGrievances: sortByLatest(complaints).slice(0, 5),
   };
@@ -93,6 +102,11 @@ export const grievanceService = {
     const now = new Date().toISOString();
     const grievanceCode = generateComplaintCode();
 
+    const detectedPriority = detectPriority(`${title} ${description}`);
+    const finalPriority = payload.priority
+      ? normalizePriority(payload.priority)
+      : detectedPriority;
+
     const newComplaint = {
       id: Date.now(),
       grievanceCode,
@@ -103,9 +117,9 @@ export const grievanceService = {
       category: payload.category?.trim() || payload.suggestedCategory || 'General Civic Issue',
       suggestedCategory: payload.suggestedCategory || '',
       suggestedDepartment: payload.suggestedDepartment || '',
-      suggestedPriority: payload.suggestedPriority || '',
+      suggestedPriority: payload.suggestedPriority || detectedPriority,
       classificationReason: payload.classificationReason || '',
-      priority: payload.priority || 'MEDIUM',
+      priority: finalPriority,
       status: 'PENDING',
       imageUrl: payload.imageUrl || '',
       citizenId: user?.id ?? Date.now(),

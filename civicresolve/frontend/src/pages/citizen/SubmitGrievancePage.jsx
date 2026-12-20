@@ -16,9 +16,10 @@ import { useLanguage } from '../../context/LanguageContext';
 import { aiService } from '../../services/aiService';
 import { departmentService } from '../../services/departmentService';
 import { grievanceService } from '../../services/grievanceService';
+import PriorityBadge from '../../components/PriorityBadge';
 import { getErrorMessage } from '../../services/api';
 
-const PRIORITIES = ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'];
+const PRIORITIES = ['HIGH', 'MEDIUM', 'LOW'];
 
 export default function SubmitGrievancePage() {
   const { user } = useAuth();
@@ -39,6 +40,7 @@ export default function SubmitGrievancePage() {
   });
   const [suggestion, setSuggestion] = useState(null);
   const [manualDepartmentOverride, setManualDepartmentOverride] = useState(false);
+  const [manualPriorityOverride, setManualPriorityOverride] = useState(false);
   const [checkingRules, setCheckingRules] = useState(false);
   const [ruleError, setRuleError] = useState('');
 
@@ -56,12 +58,15 @@ export default function SubmitGrievancePage() {
     fetchDepartments();
   }, []);
 
-  // Automatically run rule-based classification as the user types description/title
+  // Automatically detect priority and suggest department as the user types title/description
   useEffect(() => {
-    if (!departments.length || manualDepartmentOverride) return;
+    if (!departments.length) return;
     const text = `${form.title} ${form.description}`.trim();
     if (text.length < 6) {
       setSuggestion(null);
+      if (!manualPriorityOverride) {
+        setForm((prev) => ({ ...prev, priority: 'MEDIUM' }));
+      }
       return;
     }
 
@@ -72,23 +77,30 @@ export default function SubmitGrievancePage() {
         language,
       });
       setSuggestion(result);
-      if (result.matched) {
-        setForm((prev) => ({
-          ...prev,
-          category: result.category || prev.category,
-          departmentId: result.departmentId ? String(result.departmentId) : prev.departmentId,
-          priority: PRIORITIES.includes(result.priority) ? result.priority : prev.priority,
-        }));
-      }
+      setForm((prev) => ({
+        ...prev,
+        category: !manualDepartmentOverride && result.matched ? result.category || prev.category : prev.category,
+        departmentId:
+          !manualDepartmentOverride && result.matched && result.departmentId
+            ? String(result.departmentId)
+            : prev.departmentId,
+        priority:
+          !manualPriorityOverride && PRIORITIES.includes(result.priority)
+            ? result.priority
+            : prev.priority,
+      }));
     }, 350);
 
     return () => clearTimeout(timer);
-  }, [form.title, form.description, departments, language, manualDepartmentOverride]);
+  }, [form.title, form.description, departments, language, manualDepartmentOverride, manualPriorityOverride]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
     if (name === 'departmentId') {
       setManualDepartmentOverride(true);
+    }
+    if (name === 'priority') {
+      setManualPriorityOverride(true);
     }
     setForm((prev) => ({ ...prev, [name]: value }));
     setSubmitError('');
@@ -121,6 +133,7 @@ export default function SubmitGrievancePage() {
     setCheckingRules(true);
     setRuleError('');
     setManualDepartmentOverride(false);
+    setManualPriorityOverride(false);
 
     try {
       const result = await aiService.classifyGrievance({
@@ -129,14 +142,13 @@ export default function SubmitGrievancePage() {
         language,
       });
       setSuggestion(result);
-      if (result.matched) {
-        setForm((prev) => ({
-          ...prev,
-          category: result.category || prev.category,
-          departmentId: result.departmentId ? String(result.departmentId) : prev.departmentId,
-          priority: PRIORITIES.includes(result.priority) ? result.priority : prev.priority,
-        }));
-      }
+      setForm((prev) => ({
+        ...prev,
+        category: result.matched ? result.category || prev.category : prev.category,
+        departmentId:
+          result.matched && result.departmentId ? String(result.departmentId) : prev.departmentId,
+        priority: PRIORITIES.includes(result.priority) ? result.priority : 'MEDIUM',
+      }));
     } catch (err) {
       setRuleError(getErrorMessage(err, 'Could not run department classification.'));
     } finally {
@@ -190,6 +202,7 @@ export default function SubmitGrievancePage() {
     });
     setSuggestion(null);
     setManualDepartmentOverride(false);
+    setManualPriorityOverride(false);
     setRuleError('');
     setSubmitError('');
     setImageDataUrl('');
@@ -224,8 +237,9 @@ export default function SubmitGrievancePage() {
                   <strong>{t('department')}:</strong>{' '}
                   {submittedGrievance.departmentName || t('notAssignedYet')}
                 </span>
-                <span className="rounded-lg bg-white px-3 py-1.5 shadow-sm">
-                  <strong>{t('priority')}:</strong> {translatePriority(submittedGrievance.priority)}
+                <span className="inline-flex items-center gap-2 rounded-lg bg-white px-3 py-1.5 shadow-sm">
+                  <strong>{t('priority')}:</strong>{' '}
+                  <PriorityBadge priority={submittedGrievance.priority} />
                 </span>
               </div>
             </div>
@@ -525,12 +539,10 @@ export default function SubmitGrievancePage() {
                   </div>
 
                   <div className="border-t border-slate-100 pt-3">
-                    <p className="text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                    <p className="mb-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
                       {t('priority')}
                     </p>
-                    <p className="mt-0.5 text-sm font-bold text-accent-700">
-                      {translatePriority(suggestion.priority)}
-                    </p>
+                    <PriorityBadge priority={suggestion.priority} />
                   </div>
 
                   {suggestion.reasoning && (

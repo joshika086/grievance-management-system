@@ -21,6 +21,9 @@ const translations = {
     all: 'All',
     allDepartments: 'All Departments',
     allStatuses: 'All Statuses',
+    allPriorities: 'All Priorities',
+    filterByPriority: 'Filter by Priority',
+    prioritySummary: 'Complaints by Priority',
     view: 'View',
     edit: 'Edit',
     actions: 'Actions',
@@ -235,6 +238,9 @@ const translations = {
     all: 'அனைத்தும்',
     allDepartments: 'அனைத்து துறைகள்',
     allStatuses: 'அனைத்து நிலைகள்',
+    allPriorities: 'அனைத்து முன்னுரிமைகள்',
+    filterByPriority: 'முன்னுரிமை மூலம் வடிகட்டு',
+    prioritySummary: 'முன்னுரிமை வாரியான புகார்கள்',
     view: 'பார்',
     edit: 'திருத்து',
     actions: 'செயல்கள்',
@@ -457,13 +463,14 @@ export function LanguageProvider({ children }) {
   };
 
   const translatePriority = (priority) => {
+    const normalized = String(priority || '').trim().toUpperCase();
     const map = {
       LOW: t('priorityLow'),
       MEDIUM: t('priorityMedium'),
       HIGH: t('priorityHigh'),
-      CRITICAL: t('priorityCritical'),
+      CRITICAL: t('priorityHigh'),
     };
-    return map[priority] || priority;
+    return map[normalized] || t('priorityMedium');
   };
 
   return (

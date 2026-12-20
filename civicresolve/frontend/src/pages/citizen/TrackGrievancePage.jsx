@@ -7,6 +7,7 @@ import {
   Calendar,
   Building2,
   Tag,
+  Flag,
   AlertCircle,
   Clock,
   Image as ImageIcon,
@@ -233,6 +234,12 @@ export default function TrackGrievancePage() {
                         {tracked.updatedAt ? new Date(tracked.updatedAt).toLocaleString() : '—'}
                       </p>
                     </div>
+                  </div>
+
+                  <div className="col-span-2 flex items-center gap-2.5 border-t border-slate-200/70 pt-3">
+                    <Flag className="h-4 w-4 text-primary-600" />
+                    <span className="text-slate-400">{t('priority')}:</span>
+                    <PriorityBadge priority={tracked.priority} />
                   </div>
                 </div>
 
